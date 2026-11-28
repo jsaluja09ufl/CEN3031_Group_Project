@@ -141,3 +141,25 @@ def test_update_event_completion_invalid_session():
 def test_update_event_completion_negative_time(logged_in):
     res = client.put("/events/1/completion", json={"completion_time_minutes": -5}, headers=HEADERS)
     assert res.status_code == 422
+def test_get_schedule(logged_in):
+    mock_res = {
+        "success": True,
+        "events": [
+            {"event_id": 1, "group_id": None, "group_name": None, "title": "Study for exam"},
+            {"event_id": 3, "group_id": 2, "group_name": "Study Group", "title": "Group meeting"},
+        ],
+    }
+    with patch.object(main.supabase_client, "get_user_schedule", return_value=mock_res) as mock_get:
+        res = client.get("/events/schedule", headers=HEADERS)
+
+    assert res.status_code == 200
+    assert res.json() == mock_res
+    mock_get.assert_called_once_with("testuser")
+
+
+def test_get_schedule_invalid_session():
+    with patch.object(main.redis, "validate_session", return_value=False):
+        res = client.get("/events/schedule", headers=HEADERS)
+
+    assert res.status_code == 200
+    assert res.json() == {"success": False, "error": "Invalid session"}

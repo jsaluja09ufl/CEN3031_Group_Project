@@ -7,15 +7,23 @@ import HabitTask from './features/habitTask/HabitTask'
 import EventForm from './components/EventForm'
 import EventList from './components/EventList'
 import { api } from './api/client'
+import { getConflictKeys } from './utils/eventConflicts'
 import Home from './components/Home'
+import GroupSpaceBrowse from './components/GroupSpaceBrowse'
+import GroupSpaceCreationForm from './components/GroupSpaceCreationForm'
+import GroupSpaceView from './components/GroupSpaceView'
+import PlantIcon from './components/PlantIcon'
+import PlantModal from './components/PlantModal'
 
 function App() {
   const [currentUser, setCurrentUser] = useState(null)
   const [view, setView] = useState('login')
   const [events, setEvents] = useState([])
+  const [selectedGroupSpace, setSelectedGroupSpace] = useState(null)
+  const [showPlantModal, setShowPlantModal] = useState(false)
 
   const loadEvents = () => {
-    api.getEvents(localStorage.getItem('session_token'))
+    api.getSchedule(localStorage.getItem('session_token'))
       .then((res) => {
         if (res.success) setEvents(res.events)
       })
@@ -42,6 +50,11 @@ function App() {
 
   const handleLogout = () => {
     localStorage.removeItem('session_token')
+    localStorage.removeItem('username')
+    localStorage.removeItem('is_admin')
+    localStorage.removeItem('current_space_id')
+    localStorage.removeItem('current_space_name')
+    localStorage.removeItem('current_space_type')
     setCurrentUser(null)
     setView('login')
   }
@@ -56,16 +69,37 @@ function App() {
         <div>
           <div className="home-header">
             <h2>Welcome, {currentUser}!</h2>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+              <PlantIcon
+                currentUser={currentUser}
+                onClick={() => setShowPlantModal(true)}
+              />
+              <button
+                className="btn-submit"
+                onClick={handleLogout}
+              >
+                Log Out
+              </button>
+            </div>
+          </div>
+          <EventForm onEventCreated={loadEvents} schedule={events} />
+          <h2>Your Events</h2>
+          <EventList events={events} conflictKeys={getConflictKeys(events)} />
+          <Home username={currentUser} />
+          <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem' }}>
             <button
+              type="button"
               className="btn-submit"
-              onClick={() => {
-                localStorage.removeItem('session_token')
-                setCurrentUser(null)
-                setEvents([])
-                setView('login')
-              }}
+              onClick={() => setView('groupSpaces')}
             >
-              Log Out
+              Group Spaces
+            </button>
+            <button
+              type="button"
+              className="btn-submit"
+              onClick={() => setView('habitTasks')}
+            >
+              Habits & Tasks
             </button>
           </div>
           <EventForm onEventCreated={loadEvents} />
@@ -83,11 +117,41 @@ function App() {
           <button
             type="button"
             className="btn-submit"
+            style={{ background: '#4b5563' }}
             onClick={handleLogout}
           >
             Log Out
           </button>
         </div>
+      )}
+
+      {view === 'groupSpaces' && (
+        <GroupSpaceBrowse
+          currentUser={currentUser}
+          onBack={() => setView('home')}
+          onCreateClick={() => setView('createGroupSpace')}
+          onSelectSpace={(space) => {
+            setSelectedGroupSpace(space)
+            setView('groupSpaceView')
+          }}
+        />
+      )}
+
+      {view === 'createGroupSpace' && (
+        <GroupSpaceCreationForm
+          onCancel={() => setView('groupSpaces')}
+          onGroupSpaceCreated={() => {
+            setView('groupSpaces')
+          }}
+        />
+      )}
+
+      {view === 'groupSpaceView' && (
+        <GroupSpaceView
+          space={selectedGroupSpace}
+          currentUser={currentUser}
+          onBack={() => setView('groupSpaces')}
+        />
       )}
 
       {view === 'habitTasks' && (
@@ -99,7 +163,10 @@ function App() {
             ← Back to Home
           </button>
 
-          <HabitTask />
+          <HabitTask
+            currentUser={currentUser}
+            onOpenPlant={() => setShowPlantModal(true)}
+          />
         </div>
       )}
 
@@ -143,6 +210,14 @@ function App() {
             </button>
           </p>
         </div>
+      )}
+
+      {currentUser && (
+        <PlantModal
+          isOpen={showPlantModal}
+          onClose={() => setShowPlantModal(false)}
+          currentUser={currentUser}
+        />
       )}
 
     </div>
