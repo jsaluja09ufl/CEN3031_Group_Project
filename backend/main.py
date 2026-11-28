@@ -15,7 +15,8 @@ from models import (
     InviteResponse,
     GroupTaskCreate,
     GroupEventCreate,
-    TaskReminderCreate
+    TaskReminderCreate,
+    EventCompletionUpdate
 )
 from fastapi.middleware.cors import CORSMiddleware
 from habit_tasks import router as habit_tasks_router

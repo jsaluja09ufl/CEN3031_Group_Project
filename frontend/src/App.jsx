@@ -82,11 +82,7 @@ function App() {
               </button>
             </div>
           </div>
-          <EventForm onEventCreated={loadEvents} schedule={events} />
-          <h2>Your Events</h2>
-          <EventList events={events} conflictKeys={getConflictKeys(events)} />
-          <Home username={currentUser} />
-          <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem' }}>
+          <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem', marginBottom: '1rem' }}>
             <button
               type="button"
               className="btn-submit"
@@ -102,26 +98,10 @@ function App() {
               Habits & Tasks
             </button>
           </div>
-          <EventForm onEventCreated={loadEvents} />
+          <EventForm onEventCreated={loadEvents} schedule={events} />
           <h2>Your Events</h2>
-          <EventList events={events} />
+          <EventList events={events} conflictKeys={getConflictKeys(events)} />
           <Home username={currentUser} events={events} onEventUpdated={loadEvents} />
-          <button
-            type="button"
-            className="btn-submit"
-            onClick={() => setView('habitTasks')}
-          >
-            Habits & Tasks
-          </button>
-
-          <button
-            type="button"
-            className="btn-submit"
-            style={{ background: '#4b5563' }}
-            onClick={handleLogout}
-          >
-            Log Out
-          </button>
         </div>
       )}
 

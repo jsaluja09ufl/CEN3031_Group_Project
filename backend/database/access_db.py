@@ -19,7 +19,6 @@ class SupabaseConnect:
         if not self.DATABASE_URL:
             raise ValueError("Database URL Invalid")
         self.connection = psycopg.connect(self.DATABASE_URL)
-        self.connection = psycopg.connect(DATABASE_URL)
         self._ensure_tables()
 
     def _ensure_tables(self):
@@ -114,6 +113,7 @@ class SupabaseConnect:
     
     
     def update_event_completion(self, username, event_id, completion):
+        self._ensure_connection()
         with self.connection.cursor() as cursor:
             self.connection.rollback()
             try:
@@ -142,10 +142,48 @@ class SupabaseConnect:
                 )
                 row = cursor.fetchone()
                 if not row:
-                    return None
+                    # Check if this is a group event belonging to a space the user is in
+                    cursor.execute(
+                        """
+                        UPDATE group_events
+                        SET completed = %s,
+                            difficulty = %s,
+                            completion_time_minutes = %s,
+                            completion_notes = %s,
+                            completed_at = COALESCE(%s, CASE WHEN %s THEN CURRENT_TIMESTAMP ELSE NULL END)
+                        WHERE event_id = %s
+                          AND (
+                            created_by = %s
+                            OR group_id IN (SELECT group_id FROM group_space_membership WHERE username = %s)
+                            OR group_id IN (SELECT id FROM group_spaces WHERE owner_user = %s)
+                          )
+                        RETURNING event_id, title, description, category, priority, start_time, end_time,
+                                  completed, difficulty, completion_time_minutes, completion_notes, completed_at
+                        """,
+                        (
+                            completion.completed,
+                            completion.difficulty,
+                            completion.completion_time_minutes,
+                            completion.completion_notes,
+                            completion.completed_at,
+                            completion.completed,
+                            event_id,
+                            username,
+                            username,
+                            username
+                        )
+                    )
+                    row = cursor.fetchone()
+                    if not row:
+                        return None
                 self.connection.commit()
                 columns = [col.name for col in cursor.description]
                 return dict(zip(columns, row))
+            except psycopg.Error as e:
+                self.connection.rollback()
+                cursor.execute("INSERT INTO error_log (error_message) VALUES (%s)", (str(e),))
+                self.connection.commit()
+                return None
 
     def create_group_space(self, username, group_name, group_type=0):
         self._ensure_connection()
@@ -723,12 +761,14 @@ class SupabaseConnect:
                 cursor.execute(
                     """
                     SELECT e.event_id, NULL::INT AS group_id, NULL AS group_name, e.title, e.description,
-                        e.category, e.priority, e.start_time, e.end_time
+                        e.category, e.priority, e.start_time, e.end_time,
+                        e.completed, e.difficulty, e.completion_time_minutes, e.completion_notes, e.completed_at
                     FROM events e
                     WHERE e.username = %s
                     UNION ALL
                     SELECT ge.event_id, ge.group_id, gs.name AS group_name, ge.title, ge.description,
-                        ge.category, ge.priority, ge.start_time, ge.end_time
+                        ge.category, ge.priority, ge.start_time, ge.end_time,
+                        ge.completed, ge.difficulty, ge.completion_time_minutes, ge.completion_notes, ge.completed_at
                     FROM group_events ge
                     JOIN group_spaces gs ON gs.id = ge.group_id
                     WHERE gs.owner_user = %s
@@ -743,6 +783,8 @@ class SupabaseConnect:
                     item = dict(zip(columns, row))
                     item["start_time"] = item["start_time"].isoformat()
                     item["end_time"] = item["end_time"].isoformat()
+                    if item.get("completed_at"):
+                        item["completed_at"] = item["completed_at"].isoformat()
                     events.append(item)
                 return {"success": True, "events": events}
             except psycopg.Error as e:

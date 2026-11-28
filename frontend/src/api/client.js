@@ -228,7 +228,8 @@ export const api = {
       headers: { 'session-token': session_token }
     });
     return res.data;
-  }
+  },
+
   updateEventCompletion: async (session_token, event_id, completion) => {
     const res = await apiClient.put(`/events/${event_id}/completion`, completion, {
       headers: { 'session-token': session_token }
