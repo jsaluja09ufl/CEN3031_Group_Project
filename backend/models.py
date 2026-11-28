@@ -84,3 +84,11 @@ class GroupEventCreate(BaseModel):
             raise ValueError("End time must be after start time")
         return self
 
+
+class TaskReminderCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    remind_user: Optional[str] = Field(default="EVERYONE", max_length=100)
+    message: Optional[str] = Field(default="Please remember to complete this task!", max_length=500)
+
+

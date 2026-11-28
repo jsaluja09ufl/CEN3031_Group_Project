@@ -470,3 +470,77 @@ def test_get_goal_progress_invalid_session():
 
     assert res.status_code == 200
     assert res.json() == {"success": False, "error": "Invalid session"}
+
+
+def test_create_task_reminder_success(logged_in):
+    mock_res = {"success": True, "reminder_id": 1}
+    with patch.object(main.supabase_client, "create_task_reminder", return_value=mock_res) as mock_remind:
+        res = client.post(
+            "/group_spaces/1/tasks/10/remind",
+            json={"remind_user": "EVERYONE", "message": "Please finish this task!"},
+            headers=HEADERS
+        )
+
+    assert res.status_code == 200
+    assert res.json() == mock_res
+    mock_remind.assert_called_once_with(
+        "testuser", 1, 10, remind_user="EVERYONE", message="Please finish this task!"
+    )
+
+
+def test_create_task_reminder_not_admin(logged_in):
+    mock_err = {"success": False, "error": "You must be an admin to set task reminders"}
+    with patch.object(main.supabase_client, "create_task_reminder", return_value=mock_err):
+        res = client.post(
+            "/group_spaces/1/tasks/10/remind",
+            json={"remind_user": "EVERYONE", "message": "Reminder note"},
+            headers=HEADERS
+        )
+
+    assert res.status_code == 200
+    assert res.json() == mock_err
+
+
+def test_create_task_reminder_invalid_session():
+    with patch.object(main.redis, "validate_session", return_value=False):
+        res = client.post(
+            "/group_spaces/1/tasks/10/remind",
+            json={"remind_user": "EVERYONE", "message": "Test"},
+            headers=HEADERS
+        )
+
+    assert res.status_code == 200
+    assert res.json() == {"success": False, "error": "Invalid session"}
+
+
+def test_get_task_reminders(logged_in):
+    mock_reminders = {
+        "success": True,
+        "reminders": [
+            {
+                "reminder_id": 1,
+                "task_id": 10,
+                "set_by": "testuser",
+                "remind_user": "EVERYONE",
+                "message": "Finish slides",
+                "task_title": "Prepare slides"
+            }
+        ]
+    }
+    with patch.object(main.supabase_client, "get_task_reminders", return_value=mock_reminders) as mock_get:
+        res = client.get("/group_spaces/1/tasks/reminders", headers=HEADERS)
+
+    assert res.status_code == 200
+    assert res.json() == mock_reminders
+    mock_get.assert_called_once_with("testuser", 1)
+
+
+def test_dismiss_task_reminder(logged_in):
+    mock_res = {"success": True, "reminder_id": 1}
+    with patch.object(main.supabase_client, "dismiss_task_reminder", return_value=mock_res) as mock_dismiss:
+        res = client.patch("/group_spaces/1/tasks/reminders/1/dismiss", headers=HEADERS)
+
+    assert res.status_code == 200
+    assert res.json() == mock_res
+    mock_dismiss.assert_called_once_with("testuser", 1, 1)
+

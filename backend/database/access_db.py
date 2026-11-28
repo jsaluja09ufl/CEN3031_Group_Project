@@ -775,3 +775,151 @@ class SupabaseConnect:
                 cursor.execute("INSERT INTO error_log (error_message) VALUES (%s)", (str(e),))
                 self.connection.commit()
                 return {"success": False, "error": "Could not fetch goal progress"}
+
+    def create_task_reminder(self, access_username, group_id, task_id, remind_user="EVERYONE", message="Please remember to complete this task!"):
+        self._ensure_connection()
+        with self.connection.cursor() as cursor:
+            self.connection.rollback()
+            try:
+                cursor.execute(
+                    """
+                    SELECT 1 FROM group_spaces
+                    WHERE id = %s AND (owner_user = %s OR %s = ANY(COALESCE(admin_list, '{}')))
+                    """,
+                    (group_id, access_username, access_username)
+                )
+                if not cursor.fetchone():
+                    return {"success": False, "error": "You must be an admin to set task reminders"}
+
+                cursor.execute(
+                    "SELECT title FROM group_tasks WHERE task_id = %s AND group_id = %s",
+                    (task_id, group_id)
+                )
+                if not cursor.fetchone():
+                    return {"success": False, "error": "Task not found in this group space"}
+
+                target_user = remind_user.strip() if remind_user else "EVERYONE"
+                if target_user != "EVERYONE":
+                    cursor.execute(
+                        "SELECT 1 FROM group_space_membership WHERE group_id = %s AND username = %s",
+                        (group_id, target_user)
+                    )
+                    if not cursor.fetchone():
+                        return {"success": False, "error": "Target user is not a member of this group space"}
+
+                cursor.execute(
+                    """
+                    INSERT INTO group_task_reminders (group_id, task_id, set_by, remind_user, message)
+                    VALUES (%s, %s, %s, %s, %s)
+                    RETURNING reminder_id, group_id, task_id, set_by, remind_user, message, created_at, is_dismissed
+                    """,
+                    (group_id, task_id, access_username, target_user, message or "Please remember to complete this task!")
+                )
+                row = cursor.fetchone()
+                columns = [col.name for col in cursor.description]
+                reminder = dict(zip(columns, row))
+                if reminder.get("created_at"):
+                    reminder["created_at"] = reminder["created_at"].isoformat()
+                self.connection.commit()
+                return {"success": True, "reminder": reminder, "reminder_id": reminder["reminder_id"]}
+            except psycopg.Error as e:
+                self.connection.rollback()
+                cursor.execute("INSERT INTO error_log (error_message) VALUES (%s)", (str(e),))
+                self.connection.commit()
+                return {"success": False, "error": "Could not create task reminder"}
+
+    def get_task_reminders(self, access_username, group_id):
+        self._ensure_connection()
+        with self.connection.cursor() as cursor:
+            self.connection.rollback()
+            try:
+                cursor.execute(
+                    """
+                    SELECT 1, (gs.owner_user = %s OR %s = ANY(COALESCE(gs.admin_list, '{}'))) AS is_admin
+                    FROM group_spaces gs
+                    LEFT JOIN group_space_membership gsm ON gs.id = gsm.group_id
+                    WHERE gs.id = %s AND (gs.owner_user = %s OR gsm.username = %s)
+                    """,
+                    (access_username, access_username, group_id, access_username, access_username)
+                )
+                row = cursor.fetchone()
+                if not row:
+                    return {"success": False, "error": "You must be a member of this group space to view reminders"}
+
+                is_admin = bool(row[1])
+                if is_admin:
+                    cursor.execute(
+                        """
+                        SELECT r.reminder_id, r.group_id, r.task_id, r.set_by, r.remind_user, r.message,
+                               r.created_at, r.is_dismissed, t.title AS task_title
+                        FROM group_task_reminders r
+                        JOIN group_tasks t ON t.task_id = r.task_id
+                        WHERE r.group_id = %s AND r.is_dismissed = FALSE AND t.completed = FALSE
+                        ORDER BY r.created_at DESC
+                        """,
+                        (group_id,)
+                    )
+                else:
+                    cursor.execute(
+                        """
+                        SELECT r.reminder_id, r.group_id, r.task_id, r.set_by, r.remind_user, r.message,
+                               r.created_at, r.is_dismissed, t.title AS task_title
+                        FROM group_task_reminders r
+                        JOIN group_tasks t ON t.task_id = r.task_id
+                        WHERE r.group_id = %s AND r.is_dismissed = FALSE AND t.completed = FALSE
+                          AND (r.remind_user = 'EVERYONE' OR r.remind_user = %s)
+                        ORDER BY r.created_at DESC
+                        """,
+                        (group_id, access_username)
+                    )
+                columns = [col.name for col in cursor.description]
+                reminders = []
+                for r in cursor.fetchall():
+                    item = dict(zip(columns, r))
+                    if item.get("created_at"):
+                        item["created_at"] = item["created_at"].isoformat()
+                    reminders.append(item)
+                return {"success": True, "reminders": reminders}
+            except psycopg.Error as e:
+                self.connection.rollback()
+                cursor.execute("INSERT INTO error_log (error_message) VALUES (%s)", (str(e),))
+                self.connection.commit()
+                return {"success": False, "error": "Could not fetch task reminders"}
+
+    def dismiss_task_reminder(self, access_username, group_id, reminder_id):
+        self._ensure_connection()
+        with self.connection.cursor() as cursor:
+            self.connection.rollback()
+            try:
+                cursor.execute(
+                    """
+                    SELECT r.remind_user, (gs.owner_user = %s OR %s = ANY(COALESCE(gs.admin_list, '{}'))) AS is_admin
+                    FROM group_task_reminders r
+                    JOIN group_spaces gs ON gs.id = r.group_id
+                    WHERE r.reminder_id = %s AND r.group_id = %s
+                    """,
+                    (access_username, access_username, reminder_id, group_id)
+                )
+                row = cursor.fetchone()
+                if not row:
+                    return {"success": False, "error": "Reminder not found"}
+
+                remind_user, is_admin = row[0], bool(row[1])
+                if not is_admin and remind_user != access_username and remind_user != "EVERYONE":
+                    return {"success": False, "error": "You do not have permission to dismiss this reminder"}
+
+                cursor.execute(
+                    """
+                    UPDATE group_task_reminders
+                    SET is_dismissed = TRUE
+                    WHERE reminder_id = %s AND group_id = %s
+                    """,
+                    (reminder_id, group_id)
+                )
+                self.connection.commit()
+                return {"success": True, "reminder_id": reminder_id}
+            except psycopg.Error as e:
+                self.connection.rollback()
+                cursor.execute("INSERT INTO error_log (error_message) VALUES (%s)", (str(e),))
+                self.connection.commit()
+                return {"success": False, "error": "Could not dismiss task reminder"}

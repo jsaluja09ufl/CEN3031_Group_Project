@@ -361,6 +361,7 @@ export default function GroupSpaceView({
       <GroupTasks
         groupId={effectiveGroupId}
         isAdmin={isAdmin}
+        currentUser={effectiveUser}
       />
 
       {/* GROUP GOALS SECTION */}

@@ -51,3 +51,17 @@ CREATE TABLE IF NOT EXISTS group_events (
     CHECK (end_time > start_time)
 );
 
+CREATE TABLE IF NOT EXISTS group_task_reminders (
+    reminder_id SERIAL PRIMARY KEY,
+    group_id INT NOT NULL REFERENCES group_spaces(id) ON DELETE CASCADE,
+    task_id INT NOT NULL REFERENCES group_tasks(task_id) ON DELETE CASCADE,
+    set_by TEXT NOT NULL REFERENCES user_details(username) ON DELETE CASCADE,
+    remind_user TEXT DEFAULT 'EVERYONE',
+    message TEXT DEFAULT 'Please remember to complete this task!',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    is_dismissed BOOLEAN DEFAULT FALSE
+);
+
+
+
+

@@ -206,6 +206,27 @@ export const api = {
       headers: { 'session-token': session_token }
     });
     return res.data;
+  },
+
+  setTaskReminder: async (session_token, group_id, task_id, reminder) => {
+    const res = await apiClient.post(`/group_spaces/${group_id}/tasks/${task_id}/remind`, reminder, {
+      headers: { 'session-token': session_token }
+    });
+    return res.data;
+  },
+
+  getTaskReminders: async (session_token, group_id) => {
+    const res = await apiClient.get(`/group_spaces/${group_id}/tasks/reminders`, {
+      headers: { 'session-token': session_token }
+    });
+    return res.data;
+  },
+
+  dismissTaskReminder: async (session_token, group_id, reminder_id) => {
+    const res = await apiClient.patch(`/group_spaces/${group_id}/tasks/reminders/${reminder_id}/dismiss`, {}, {
+      headers: { 'session-token': session_token }
+    });
+    return res.data;
   }
 };
 

@@ -14,7 +14,8 @@ from models import (
     GroupInviteRequest,
     InviteResponse,
     GroupTaskCreate,
-    GroupEventCreate
+    GroupEventCreate,
+    TaskReminderCreate
 )
 from fastapi.middleware.cors import CORSMiddleware
 from habit_tasks import router as habit_tasks_router
@@ -240,6 +241,43 @@ def toggle_group_task(group_id: int, task_id: int, session_token: str = Header()
     if not session:
         return {"success": False, "error": "Invalid session"}
     return supabase_client.toggle_group_task(session["username"], group_id, task_id)
+
+
+@app.post("/group_spaces/{group_id}/tasks/{task_id}/remind")
+def create_task_reminder(
+    group_id: int,
+    task_id: int,
+    reminder: Optional[TaskReminderCreate] = None,
+    session_token: str = Header()
+):
+    session = redis.validate_session(session_token)
+    if not session:
+        return {"success": False, "error": "Invalid session"}
+    remind_user = reminder.remind_user if reminder and reminder.remind_user else "EVERYONE"
+    msg = reminder.message if reminder and reminder.message else "Please remember to complete this task!"
+    return supabase_client.create_task_reminder(
+        session["username"],
+        group_id,
+        task_id,
+        remind_user=remind_user,
+        message=msg
+    )
+
+
+@app.get("/group_spaces/{group_id}/tasks/reminders")
+def get_task_reminders(group_id: int, session_token: str = Header()):
+    session = redis.validate_session(session_token)
+    if not session:
+        return {"success": False, "error": "Invalid session"}
+    return supabase_client.get_task_reminders(session["username"], group_id)
+
+
+@app.patch("/group_spaces/{group_id}/tasks/reminders/{reminder_id}/dismiss")
+def dismiss_task_reminder(group_id: int, reminder_id: int, session_token: str = Header()):
+    session = redis.validate_session(session_token)
+    if not session:
+        return {"success": False, "error": "Invalid session"}
+    return supabase_client.dismiss_task_reminder(session["username"], group_id, reminder_id)
 
 
 @app.post("/group_spaces/{group_id}/events")
