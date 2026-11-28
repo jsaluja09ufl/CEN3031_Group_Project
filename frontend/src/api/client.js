@@ -75,6 +75,7 @@ export const api = {
     return res.data;
   },
 
+  
   getSchedule: async (session_token) => {
     const res = await apiClient.get('/events/schedule', { headers: { 'session-token': session_token } });
     return res.data;
@@ -224,6 +225,12 @@ export const api = {
 
   dismissTaskReminder: async (session_token, group_id, reminder_id) => {
     const res = await apiClient.patch(`/group_spaces/${group_id}/tasks/reminders/${reminder_id}/dismiss`, {}, {
+      headers: { 'session-token': session_token }
+    });
+    return res.data;
+  }
+  updateEventCompletion: async (session_token, event_id, completion) => {
+    const res = await apiClient.put(`/events/${event_id}/completion`, completion, {
       headers: { 'session-token': session_token }
     });
     return res.data;

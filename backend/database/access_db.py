@@ -18,8 +18,28 @@ class SupabaseConnect:
         self.DATABASE_URL = os.getenv("DATABASE_URL")
         if not self.DATABASE_URL:
             raise ValueError("Database URL Invalid")
-
         self.connection = psycopg.connect(self.DATABASE_URL)
+        self.connection = psycopg.connect(DATABASE_URL)
+        self._ensure_tables()
+
+    def _ensure_tables(self):
+        try:
+            with self.connection.cursor() as cursor:
+                self.connection.rollback()
+                cursor.execute("""
+                    ALTER TABLE events ADD COLUMN IF NOT EXISTS completed BOOLEAN DEFAULT FALSE;
+                    ALTER TABLE events ADD COLUMN IF NOT EXISTS difficulty TEXT;
+                    ALTER TABLE events ADD COLUMN IF NOT EXISTS completion_time_minutes INTEGER;
+                    ALTER TABLE events ADD COLUMN IF NOT EXISTS completion_notes TEXT;
+                    ALTER TABLE events ADD COLUMN IF NOT EXISTS completed_at TIMESTAMP;
+                """)
+                self.connection.commit()
+        except Exception:
+            try:
+                self.connection.rollback()
+            except Exception:
+                pass
+        
 
     def _ensure_connection(self):
         try:
@@ -85,12 +105,47 @@ class SupabaseConnect:
         with self.connection.cursor() as cursor:
             self.connection.rollback()
             cursor.execute(
-                "SELECT event_id, title, description, category, priority, start_time, end_time FROM events WHERE username = %s ORDER BY start_time",
+                "SELECT event_id, title, description, category, priority, start_time, end_time, completed, difficulty, completion_time_minutes, completion_notes, completed_at FROM events WHERE username = %s ORDER BY start_time",
                 (username,)
             )
             # https://www.psycopg.org/psycopg3/docs/api/cursors.html#psycopg.Cursor.description
             columns = [col.name for col in cursor.description]
             return [dict(zip(columns, row)) for row in cursor.fetchall()]
+    
+    
+    def update_event_completion(self, username, event_id, completion):
+        with self.connection.cursor() as cursor:
+            self.connection.rollback()
+            try:
+                cursor.execute(
+                    """
+                    UPDATE events
+                    SET completed = %s,
+                        difficulty = %s,
+                        completion_time_minutes = %s,
+                        completion_notes = %s,
+                        completed_at = COALESCE(%s, CASE WHEN %s THEN CURRENT_TIMESTAMP ELSE NULL END)
+                    WHERE event_id = %s AND username = %s
+                    RETURNING event_id, title, description, category, priority, start_time, end_time,
+                              completed, difficulty, completion_time_minutes, completion_notes, completed_at
+                    """,
+                    (
+                        completion.completed,
+                        completion.difficulty,
+                        completion.completion_time_minutes,
+                        completion.completion_notes,
+                        completion.completed_at,
+                        completion.completed,
+                        event_id,
+                        username
+                    )
+                )
+                row = cursor.fetchone()
+                if not row:
+                    return None
+                self.connection.commit()
+                columns = [col.name for col in cursor.description]
+                return dict(zip(columns, row))
 
     def create_group_space(self, username, group_name, group_type=0):
         self._ensure_connection()

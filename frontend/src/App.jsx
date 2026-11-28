@@ -102,6 +102,17 @@ function App() {
               Habits & Tasks
             </button>
           </div>
+          <EventForm onEventCreated={loadEvents} />
+          <h2>Your Events</h2>
+          <EventList events={events} />
+          <Home username={currentUser} events={events} onEventUpdated={loadEvents} />
+          <button
+            type="button"
+            className="btn-submit"
+            onClick={() => setView('habitTasks')}
+          >
+            Habits & Tasks
+          </button>
 
           <button
             type="button"

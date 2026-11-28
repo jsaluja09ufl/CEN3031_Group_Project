@@ -296,5 +296,17 @@ def get_group_events(group_id: int, session_token: str = Header()):
     return supabase_client.get_group_events(session["username"], group_id)
 
 
+
+@app.put("/events/{event_id}/completion")
+def update_event_completion(event_id: int, completion: EventCompletionUpdate, session_token: str = Header()):
+    session = redis.validate_session(session_token)
+    if not session:
+        return {"success": False, "error": "Invalid session"}
+
+    updated = supabase_client.update_event_completion(session["username"], event_id, completion)
+    if updated is None:
+        return {"success": False, "error": "Could not update completion details"}
+    return {"success": True, "event": updated}
+
 if __name__ == "__main__":
     uvicorn.run("main:app", host=os.getenv("HOST"), port=int(os.getenv("PORT")), reload=True)
