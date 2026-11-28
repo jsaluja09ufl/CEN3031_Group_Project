@@ -21,6 +21,15 @@ class EventCreate(BaseModel):
         return self
 
 
+class EventCompletionUpdate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    completed: bool = True
+    difficulty: Optional[str] = Field(default=None, max_length=50)
+    completion_time_minutes: Optional[int] = Field(default=None, ge=0)
+    completion_notes: Optional[str] = Field(default=None, max_length=1000)
+    completed_at: Optional[datetime] = None
+
 class GroupSpaceCreate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 

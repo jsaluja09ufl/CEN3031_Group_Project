@@ -85,14 +85,73 @@ class SupabaseConnect:
         with self.connection.cursor() as cursor:
             self.connection.rollback()
             cursor.execute(
-                "SELECT event_id, title, description, category, priority, start_time, end_time FROM events WHERE username = %s ORDER BY start_time",
+                """
+                SELECT event_id, title, description, category, priority,
+                       start_time, end_time, completed, difficulty,
+                       completion_time_minutes, completion_notes, completed_at
+                FROM events
+                WHERE username = %s
+                ORDER BY start_time
+                """,
                 (username,)
             )
-            # https://www.psycopg.org/psycopg3/docs/api/cursors.html#psycopg.Cursor.description
             columns = [col.name for col in cursor.description]
             return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
-    def create_group_space(self, username, group_name, group_type=0):
+    def update_event_completion(self, username, event_id, completion):
+        self._ensure_connection()
+        with self.connection.cursor() as cursor:
+            self.connection.rollback()
+            try:
+                cursor.execute(
+                    """
+                    UPDATE events
+                    SET completed = %s,
+                        difficulty = %s,
+                        completion_time_minutes = %s,
+                        completion_notes = %s,
+                        completed_at = CASE
+                            WHEN %s THEN COALESCE(
+                                completed_at, %s, CURRENT_TIMESTAMP
+                            )
+                            ELSE NULL
+                        END
+                    WHERE event_id = %s AND username = %s
+                    RETURNING event_id, title, description, category,
+                              priority, start_time, end_time, completed,
+                              difficulty, completion_time_minutes,
+                              completion_notes, completed_at
+                    """,
+                    (
+                        completion.completed,
+                        completion.difficulty,
+                        completion.completion_time_minutes,
+                        completion.completion_notes,
+                        completion.completed,
+                        completion.completed_at,
+                        event_id,
+                        username
+                    )
+                )
+                row = cursor.fetchone()
+                if not row:
+                    self.connection.rollback()
+                    return None
+
+                columns = [col.name for col in cursor.description]
+                self.connection.commit()
+                return dict(zip(columns, row))
+
+            except psycopg.Error as e:
+                self.connection.rollback()
+                cursor.execute(
+                    "INSERT INTO error_log (error_message) VALUES (%s)",
+                    (str(e),)
+                )
+                self.connection.commit()
+                return None
+
+def create_group_space(self, username, group_name, group_type=0):
         self._ensure_connection()
         with self.connection.cursor() as cursor:
             self.connection.rollback()
@@ -668,12 +727,19 @@ class SupabaseConnect:
                 cursor.execute(
                     """
                     SELECT e.event_id, NULL::INT AS group_id, NULL AS group_name, e.title, e.description,
-                        e.category, e.priority, e.start_time, e.end_time
+                    e.category, e.priority, e.start_time, e.end_time,
+                    e.completed, e.difficulty, e.completion_time_minutes,
+                    e.completion_notes, e.completed_at
                     FROM events e
                     WHERE e.username = %s
                     UNION ALL
                     SELECT ge.event_id, ge.group_id, gs.name AS group_name, ge.title, ge.description,
-                        ge.category, ge.priority, ge.start_time, ge.end_time
+                    ge.category, ge.priority, ge.start_time, ge.end_time,
+                    NULL::BOOLEAN AS completed,
+                    NULL::TEXT AS difficulty,
+                    NULL::INTEGER AS completion_time_minutes,
+                    NULL::TEXT AS completion_notes,
+                    NULL::TIMESTAMP AS completed_at
                     FROM group_events ge
                     JOIN group_spaces gs ON gs.id = ge.group_id
                     WHERE gs.owner_user = %s

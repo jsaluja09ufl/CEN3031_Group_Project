@@ -8,6 +8,7 @@ import password_handler
 import redis
 from models import (
     EventCreate,
+    EventCompletionUpdate,
     GroupSpaceCreate,
     GroupGoalCreate,
     AddAdminRequest,
@@ -88,6 +89,21 @@ def get_events(session_token: str = Header()):
     if not session:
         return {"success": False, "error": "Invalid session"}
     return {"success": True, "events": supabase_client.get_events(session["username"])}
+
+@app.put("/events/{event_id}/completion")
+def update_event_completion(event_id: int, completion: EventCompletionUpdate, session_token: str = Header()):
+    session = redis.validate_session(session_token)
+    if not session:
+        return {"success": False, "error": "Invalid session"}
+
+    updated = supabase_client.update_event_completion(
+        session["username"], event_id, completion
+    )
+
+    if updated is None:
+        return {"success": False, "error": "Could not update completion details"}
+
+    return {"success": True, "event": updated}
 
 @app.get("/events/schedule")
 def get_schedule(session_token: str = Header()):

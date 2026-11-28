@@ -1,0 +1,6 @@
+ALTER TABLE events
+    ADD COLUMN IF NOT EXISTS completed BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS difficulty TEXT,
+    ADD COLUMN IF NOT EXISTS completion_time_minutes INTEGER,
+    ADD COLUMN IF NOT EXISTS completion_notes TEXT,
+    ADD COLUMN IF NOT EXISTS completed_at TIMESTAMP;

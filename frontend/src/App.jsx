@@ -85,7 +85,11 @@ function App() {
           <EventForm onEventCreated={loadEvents} schedule={events} />
           <h2>Your Events</h2>
           <EventList events={events} conflictKeys={getConflictKeys(events)} />
-          <Home username={currentUser} />
+          <Home
+            username={currentUser}
+            events={events}
+            onEventUpdated={loadEvents}
+          />
           <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem' }}>
             <button
               type="button"
