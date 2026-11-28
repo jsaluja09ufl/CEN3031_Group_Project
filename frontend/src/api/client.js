@@ -54,6 +54,16 @@ export const api = {
     return res.data;
   },
 
+  // Toggle habit or task completion (grows productivity plant)
+  toggleHabitTask: async (sessionToken, itemId) => {
+    const res = await apiClient.patch(`/habit-tasks/${itemId}/toggle`, {}, {
+      headers: {
+        Authorization: `Bearer ${sessionToken}`
+      }
+    });
+    return res.data;
+  },
+
   // https://axios-http.com/docs/req_config
   createEvent: async (session_token, event) => {
     const res = await apiClient.post('/events', event, { headers: { 'session-token': session_token } });
@@ -62,6 +72,11 @@ export const api = {
 
   getEvents: async (session_token) => {
     const res = await apiClient.get('/events', { headers: { 'session-token': session_token } });
+    return res.data;
+  },
+
+  getSchedule: async (session_token) => {
+    const res = await apiClient.get('/events/schedule', { headers: { 'session-token': session_token } });
     return res.data;
   },
 
@@ -74,6 +89,20 @@ export const api = {
 
   getUserGroupSpaces: async (session_token) => {
     const res = await apiClient.get('/group_spaces/browse', {
+      headers: { 'session-token': session_token }
+    });
+    return res.data;
+  },
+
+  getPublicGroupSpaces: async (session_token) => {
+    const res = await apiClient.get('/group_spaces/public', {
+      headers: { 'session-token': session_token }
+    });
+    return res.data;
+  },
+
+    joinPublicGroupSpace: async (session_token, group_id) => {
+    const res = await apiClient.post(`/group_spaces/${group_id}/join`, {}, {
       headers: { 'session-token': session_token }
     });
     return res.data;

@@ -138,6 +138,61 @@ class SupabaseConnect:
             columns = [col.name for col in cursor.description]
             return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
+    def get_public_group_spaces(self, username):
+        self._ensure_connection()
+        with self.connection.cursor() as cursor:
+            self.connection.rollback()
+            cursor.execute(
+                """
+                SELECT gs.id, gs.name, gs.group_type, gs.owner_user
+                FROM group_spaces gs
+                WHERE gs.group_type = 1
+                AND gs.id NOT IN (
+                    SELECT group_id
+                    FROM group_space_membership
+                    WHERE username = %s
+                )
+                ORDER BY gs.id DESC
+                """,
+                (username,)
+            )
+            columns = [col.name for col in cursor.description]
+            return [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+    def join_public_group_space(self, username, group_id):
+        self._ensure_connection()
+        with self.connection.cursor() as cursor:
+            self.connection.rollback()
+            try:
+                cursor.execute(
+                    "SELECT 1 FROM group_spaces WHERE id = %s AND group_type = 1",
+                    (group_id,)
+                )
+
+                if cursor.fetchone() is None:
+                    return {"success": False, "error": "Public group space not found"}
+
+                cursor.execute(
+                    """
+                    INSERT INTO group_space_membership (group_id, username)
+                    VALUES (%s, %s)
+                    ON CONFLICT DO NOTHING
+                    """,
+                    (group_id, username)
+                )
+
+                if cursor.rowcount == 0:
+                    return {"success": False, "error": "You are already a member of this group space"}
+
+                self.connection.commit()
+                return {"success": True}
+
+            except psycopg.Error as e:
+                self.connection.rollback()
+                cursor.execute("INSERT INTO error_log (error_message) VALUES (%s)", (str(e),))
+                self.connection.commit()
+                return {"success": False, "error": "Could not join group space"}
+
     def create_group_goal(self, access_username, group_id, goal_name, goal_description=None, goal_scope="EVERYONE", goal_deadline=None):
         self._ensure_connection()
         with self.connection.cursor() as cursor:
@@ -605,82 +660,38 @@ class SupabaseConnect:
                 self.connection.commit()
                 return {"success": False, "error": "Could not fetch group events"}
 
-    def toggle_goal_completion(self, access_username, group_id, goal_id):
+    def get_user_schedule(self, username):
         self._ensure_connection()
         with self.connection.cursor() as cursor:
             self.connection.rollback()
             try:
                 cursor.execute(
                     """
-                    SELECT gg.goal_scope FROM group_goals gg
-                    JOIN group_space_membership gsm ON gsm.group_id = gg.group_id
-                    WHERE gg.group_id = %s AND gg.goal_id = %s AND gsm.username = %s
+                    SELECT e.event_id, NULL::INT AS group_id, NULL AS group_name, e.title, e.description,
+                        e.category, e.priority, e.start_time, e.end_time
+                    FROM events e
+                    WHERE e.username = %s
+                    UNION ALL
+                    SELECT ge.event_id, ge.group_id, gs.name AS group_name, ge.title, ge.description,
+                        ge.category, ge.priority, ge.start_time, ge.end_time
+                    FROM group_events ge
+                    JOIN group_spaces gs ON gs.id = ge.group_id
+                    WHERE gs.owner_user = %s
+                        OR ge.group_id IN (SELECT group_id FROM group_space_membership WHERE username = %s)
+                    ORDER BY start_time ASC
                     """,
-                    (group_id, goal_id, access_username)
+                    (username, username, username)
                 )
-                row = cursor.fetchone()
-                if not row:
-                    return {"success": False, "error": "Goal not found in a group space you are a member of"}
-                if row[0] != "EVERYONE" and row[0] != access_username:
-                    return {"success": False, "error": "This goal is not assigned to you"}
-
-                cursor.execute(
-                    "DELETE FROM group_goal_completions WHERE group_id = %s AND goal_id = %s AND username = %s",
-                    (group_id, goal_id, access_username)
-                )
-                completed = False
-                if cursor.rowcount == 0:
-                    cursor.execute(
-                        "INSERT INTO group_goal_completions (group_id, goal_id, username) VALUES (%s, %s, %s)",
-                        (group_id, goal_id, access_username)
-                    )
-                    completed = True
-                self.connection.commit()
-                return {"success": True, "goal_id": goal_id, "completed": completed}
+                columns = [col.name for col in cursor.description]
+                events = []
+                for row in cursor.fetchall():
+                    item = dict(zip(columns, row))
+                    item["start_time"] = item["start_time"].isoformat()
+                    item["end_time"] = item["end_time"].isoformat()
+                    events.append(item)
+                return {"success": True, "events": events}
             except psycopg.Error as e:
                 self.connection.rollback()
                 cursor.execute("INSERT INTO error_log (error_message) VALUES (%s)", (str(e),))
                 self.connection.commit()
-                return {"success": False, "error": "Could not update goal progress"}
-
-    def get_group_goal_progress(self, access_username, group_id):
-        self._ensure_connection()
-        with self.connection.cursor() as cursor:
-            self.connection.rollback()
-            try:
-                cursor.execute(
-                    """
-                    SELECT 1 FROM group_spaces
-                    WHERE id = %s AND (owner_user = %s OR %s = ANY(COALESCE(admin_list, '{}')))
-                    """,
-                    (group_id, access_username, access_username)
-                )
-                if not cursor.fetchone():
-                    return {"success": False, "error": "You must be an admin to view goal progress"}
-
-                cursor.execute(
-                    """
-                    SELECT gg.goal_id, gsm.username, (gc.username IS NOT NULL) AS completed
-                    FROM group_goals gg
-                    JOIN group_space_membership gsm ON gsm.group_id = gg.group_id
-                    LEFT JOIN group_goal_completions gc
-                        ON gc.group_id = gg.group_id AND gc.goal_id = gg.goal_id AND gc.username = gsm.username
-                    WHERE gg.group_id = %s AND (gg.goal_scope = 'EVERYONE' OR gg.goal_scope = gsm.username)
-                    ORDER BY gg.goal_id ASC, gsm.username ASC
-                    """,
-                    (group_id,)
-                )
-                progress = {}
-                for goal_id, username, completed in cursor.fetchall():
-                    if goal_id not in progress:
-                        progress[goal_id] = {"goal_id": goal_id, "completed_count": 0, "total": 0, "members": []}
-                    progress[goal_id]["members"].append({"username": username, "completed": completed})
-                    progress[goal_id]["total"] += 1
-                    if completed:
-                        progress[goal_id]["completed_count"] += 1
-                return {"success": True, "progress": list(progress.values())}
-            except psycopg.Error as e:
-                self.connection.rollback()
-                cursor.execute("INSERT INTO error_log (error_message) VALUES (%s)", (str(e),))
-                self.connection.commit()
-                return {"success": False, "error": "Could not fetch goal progress"}
+                return {"success": False, "error": "Could not fetch schedule"}
