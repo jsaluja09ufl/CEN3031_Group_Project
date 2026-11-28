@@ -242,12 +242,15 @@ class SupabaseConnect:
 
                 cursor.execute(
                     """
-                    SELECT goal_id, goal_name, goal_description, goal_deadline, goal_scope
-                    FROM group_goals
-                    WHERE group_id = %s
-                    ORDER BY goal_id ASC
+                    SELECT gg.goal_id, gg.goal_name, gg.goal_description, gg.goal_deadline, gg.goal_scope,
+                        (gc.username IS NOT NULL) AS completed
+                    FROM group_goals gg
+                    LEFT JOIN group_goal_completions gc
+                        ON gc.group_id = gg.group_id AND gc.goal_id = gg.goal_id AND gc.username = %s
+                    WHERE gg.group_id = %s
+                    ORDER BY gg.goal_id ASC
                     """,
-                    (group_id,)
+                    (access_username, group_id)
                 )
                 columns = [col.name for col in cursor.description]
                 goals = []
