@@ -97,3 +97,13 @@ test('ignores missing ending dates', () => {
 test('handles an empty schedule', () => {
   assert.deepEqual(getCompletionReminders([], now), []);
 });
+
+test('excludes group events from personal completion reminders', () => {
+  const event = {
+    ...task,
+    group_id: 1,
+    completed: false
+  };
+
+  assert.equal(getCompletionReminders([event], now).length, 0);
+});
