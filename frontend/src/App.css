@@ -601,3 +601,30 @@ textarea {
   font-size: 1rem;
 }
 
+.completion-reminders {
+  background-color: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 20px;
+}
+
+.completion-reminders h3 {
+  margin-top: 0;
+  color: #9a3412;
+}
+
+.completion-reminder {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid #fed7aa;
+}
+
+.completion-reminder p {
+  font-size: 0.85rem;
+  margin: 4px 0 0;
+  color: #6b7280;
+}

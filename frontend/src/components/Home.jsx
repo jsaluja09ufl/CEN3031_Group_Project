@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Calendar from 'react-calendar';
 import 'react-calendar/dist/Calendar.css';
 import { api } from '../api/client';
+import { getCompletionReminders } from '../utils/completionReminders';
 
 function isSameDay(d1, d2) {
   if (!d1 || !d2) return false;
@@ -73,10 +74,42 @@ function Home({ username, events = [], onEventUpdated }) {
   };
 
   const dayEvents = events.filter((ev) => isSameDay(ev.start_time, selectedDate));
+  const completionReminders = getCompletionReminders(events);
 
   return (
     <div className="calendar-wrapper" style={{ padding: '20px', maxWidth: '500px' }}>
       <h2>Welcome, {username}!</h2>
+      {completionReminders.length > 0 && (
+        <div className="completion-reminders">
+          <h3>Completion Reminders</h3>
+          <p>
+            Please enter any missing completion details for the
+            following tasks.
+          </p>
+
+          {completionReminders.map((task) => (
+            <div
+              className="completion-reminder"
+              key={`${task.group_id ?? 'personal'}-${task.event_id}`}
+            >
+              <div>
+                <strong>{task.title}</strong>
+                <p>
+                  Scheduled for {new Date(task.start_time).toLocaleDateString()}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                className="cal-btn-details"
+                onClick={() => openCompletion(task)}
+              >
+                Enter Details
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
       <h3>Interactive Schedule</h3>
       <p style={{ fontSize: '0.9rem', color: '#6b7280', margin: '0 0 10px 0' }}>
         Click any task on the calendar to enter completion details.
