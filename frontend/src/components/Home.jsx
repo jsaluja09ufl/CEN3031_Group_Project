@@ -3,6 +3,10 @@ import Calendar from 'react-calendar';
 import 'react-calendar/dist/Calendar.css';
 import { api } from '../api/client';
 import { getCompletionReminders } from '../utils/completionReminders';
+import EventForm from './EventForm';
+import EventList from './EventList';
+import { getConflictKeys } from '../utils/eventConflicts';
+
 
 function isSameDay(d1, d2) {
   if (!d1 || !d2) return false;
@@ -17,6 +21,7 @@ function isSameDay(d1, d2) {
 
 function Home({ username, events = [], onEventUpdated }) {
   const [selectedDate, setSelectedDate] = useState(() => new Date());
+  const [showEventForm, setShowEventForm] = useState(false);
   const [activeTask, setActiveTask] = useState(null);
   const [form, setForm] = useState({
     completed: true,
@@ -77,8 +82,29 @@ function Home({ username, events = [], onEventUpdated }) {
   const completionReminders = getCompletionReminders(events);
 
   return (
-    <div className="calendar-wrapper" style={{ padding: '20px', maxWidth: '500px' }}>
-      <h2>Welcome, {username}!</h2>
+    <div className="dashboard">
+      <div className="dashboard-heading">
+        <div>
+          <h2>Welcome back!</h2>
+          <p>Make today a little more productive.</p>
+        </div>
+        <button
+          type="button"
+          className="primary-btn"
+          onClick={() => setShowEventForm(!showEventForm)}
+          aria-expanded={showEventForm}
+        >
+          {showEventForm ? 'Close Form' : '+ Create Event'}
+        </button>
+      </div>
+      {showEventForm && (
+        <div className="dashboard-card event-form-panel">
+          <EventForm
+            onEventCreated={onEventUpdated}
+            schedule={events}
+          />
+        </div>
+      )}
       {completionReminders.length > 0 && (
         <div className="completion-reminders">
           <h3>Completion Reminders</h3>
@@ -86,7 +112,6 @@ function Home({ username, events = [], onEventUpdated }) {
             Please enter any missing completion details for the
             following tasks.
           </p>
-
           {completionReminders.map((task) => (
             <div
               className="completion-reminder"
@@ -98,7 +123,6 @@ function Home({ username, events = [], onEventUpdated }) {
                   Scheduled for {new Date(task.start_time).toLocaleDateString()}
                 </p>
               </div>
-
               <button
                 type="button"
                 className="cal-btn-details"
@@ -110,82 +134,105 @@ function Home({ username, events = [], onEventUpdated }) {
           ))}
         </div>
       )}
-      <h3>Interactive Schedule</h3>
-      <p style={{ fontSize: '0.9rem', color: '#6b7280', margin: '0 0 10px 0' }}>
-        Click any task on the calendar to enter completion details.
-      </p>
-
-      <Calendar
-        onChange={setSelectedDate}
-        value={selectedDate}
-        tileContent={({ date, view }) => {
-          if (view !== 'month') return null;
-          const tasksOnDate = events.filter((ev) => isSameDay(ev.start_time, date));
-          if (tasksOnDate.length === 0) return null;
-          return (
-            <div className="cal-tile-tasks">
-              {tasksOnDate.map((t) => (
-                <button
-                  key={t.event_id}
-                  type="button"
-                  className={`cal-task-pill ${t.completed ? 'completed' : ''}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    openCompletion(t);
-                  }}
-                  title={`${t.title} - Click to enter completion details`}
-                >
-                  {t.completed ? '✓ ' : ''}{t.title}
-                </button>
-              ))}
-            </div>
-          );
-        }}
-      />
-
-      <div className="calendar-day-tasks" style={{ marginTop: '1.25rem' }}>
-        <h4>
-          Tasks for {selectedDate.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}
-        </h4>
-        {dayEvents.length === 0 ? (
-          <p style={{ color: '#6b7280', fontSize: '0.9rem' }}>No tasks scheduled for this date.</p>
-        ) : (
-          <ul style={{ listStyle: 'none', padding: 0 }}>
-            {dayEvents.map((t) => (
-              <li
-                key={t.event_id}
-                className={`cal-task-item ${t.completed ? 'completed' : ''}`}
-                onClick={() => openCompletion(t)}
-              >
-                <div>
-                  <strong>{t.completed ? '✓ ' : ''}{t.title}</strong>
-                  {t.completed && (
-                    <div style={{ fontSize: '0.8rem', color: '#16a34a', marginTop: '2px' }}>
-                      {t.difficulty && `Difficulty: ${t.difficulty}`}
-                      {t.completion_time_minutes != null && ` | Time: ${t.completion_time_minutes}m`}
-                      {t.completion_notes && ` | Notes: ${t.completion_notes}`}
-                    </div>
-                  )}
+          <div className="dashboard-grid">
+        <section className="dashboard-card calendar-panel">
+          <h3>Interactive Schedule</h3>
+          <p className="section-description">
+            Select a date to view its scheduled events.
+          </p>
+          <Calendar
+            onChange={setSelectedDate}
+            value={selectedDate}
+            tileContent={({ date, view }) => {
+              if (view !== 'month') return null;
+              const tasksOnDate = events.filter((ev) =>
+                isSameDay(ev.start_time, date)
+              );
+              if (tasksOnDate.length === 0) return null;
+              return (
+                <div className="cal-tile-tasks">
+                  {tasksOnDate.map((t) => (
+                    <button
+                      key={`${t.group_id ?? 'personal'}-${t.event_id}`}
+                      type="button"
+                      className={`cal-task-pill ${t.completed ? 'completed' : ''}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openCompletion(t);
+                      }}
+                      title={`${t.title} - Click to enter completion details`}
+                    >
+                      {t.completed ? '✓ ' : ''}{t.title}
+                    </button>
+                  ))}
                 </div>
-                <button type="button" className="cal-btn-details">
-                  {t.completed ? 'Edit Details' : 'Enter Details'}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+              );
+            }}
+          />
+        </section>
+        <section className="dashboard-card daily-events-panel">
+          <div className="calendar-day-tasks">
+            <h3>
+              {selectedDate.toLocaleDateString([], {
+                month: 'long',
+                day: 'numeric',
+                year: 'numeric'
+              })}
+            </h3>
+            <p className="section-description">
+              Scheduled events
+            </p>
+            {dayEvents.length === 0 ? (
+              <p style={{ color: '#6b7280', fontSize: '0.9rem' }}>
+                No tasks scheduled for this date.
+              </p>
+            ) : (
+              <ul style={{ listStyle: 'none', padding: 0 }}>
+                {dayEvents.map((t) => (
+                  <li
+                    key={`${t.group_id ?? 'personal'}-${t.event_id}`}
+                    className={`cal-task-item ${t.completed ? 'completed' : ''}`}
+                    onClick={() => openCompletion(t)}
+                  >
+                    <div>
+                      <strong>
+                        {t.completed ? '✓ ' : ''}{t.title}
+                      </strong>
+                      {t.completed && (
+                        <div style={{ fontSize: '0.8rem', color: '#16a34a', marginTop: '2px' }}>
+                          {t.difficulty && `Difficulty: ${t.difficulty}`}
+                          {t.completion_time_minutes != null && ` | Time: ${t.completion_time_minutes}m`}
+                          {t.completion_notes && ` | Notes: ${t.completion_notes}`}
+                        </div>
+                      )}
+                    </div>
+                    <button type="button" className="cal-btn-details">
+                      {t.completed ? 'Edit Details' : 'Enter Details'}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
       </div>
+      <section className="dashboard-card all-events-panel">
+        <h3>All Scheduled Events</h3>
+        <EventList
+          events={events}
+          conflictKeys={getConflictKeys(events)}
+        />
+      </section>
 
       {activeTask && (
         <div className="modal-backdrop" onClick={() => setActiveTask(null)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div className="modal-content completion-modal" onClick={(e) => e.stopPropagation()}>            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h3 style={{ margin: 0 }}>Task Completion Details</h3>
               <button
                 type="button"
                 onClick={() => setActiveTask(null)}
-                style={{ background: 'none', border: 'none', fontSize: '1.25rem', cursor: 'pointer' }}
-              >
+                className="completion-close-btn"
+                aria-label="Close completion details"              >
                 ×
               </button>
             </div>
@@ -247,12 +294,11 @@ function Home({ username, events = [], onEventUpdated }) {
                 </button>
                 <button
                   type="button"
-                  className="btn-submit"
-                  style={{ background: '#6b7280' }}
+                  className="secondary-btn"
                   onClick={() => setActiveTask(null)}
                 >
                   Cancel
-                </button>
+              </button>
               </div>
             </form>
           </div>

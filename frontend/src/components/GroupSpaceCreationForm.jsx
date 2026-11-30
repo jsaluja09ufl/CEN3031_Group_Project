@@ -55,43 +55,75 @@ export default function GroupSpaceCreationForm({ onGroupSpaceCreated, onCancel }
     }
   }
 
-  return (
-    <form onSubmit={handleSubmit}>
+    return (
+    <section className="group-creation-page">
       {onCancel && (
-        <button type="button" onClick={onCancel}>
-          Back to Group Space List
+        <button
+          type="button"
+          className="back-link"
+          onClick={onCancel}
+        >
+          ← Back to Group Spaces
         </button>
       )}
-      <h2>New Group Space</h2>
-      <div className="form-group">
-        <label>Group Name</label>
-        <input
-          name="group_name"
-          value={form.group_name}
-          onChange={handleChange}
-          maxLength={100}
-          placeholder="e.g. Study Group"
-          required
-        />
-      </div>
-      <div className="form-row">
-        <div className="form-group">
-          <label>Group Type</label>
-          <select name="group_type" value={form.group_type} onChange={handleChange}>
-            <option value={0}>Private</option>
-            <option value={1}>Public</option>
-          </select>
+      <div className="dashboard-heading">
+        <div>
+          <h2>Create a Group Space</h2>
+          <p>Build a community around shared goals.</p>
         </div>
       </div>
-      <div>
-        <button className="btn-submit" type="submit">Create Group Space</button>
-        {onCancel && (
-          <button type="button" className="btn-submit" onClick={onCancel}>
-            Cancel
-          </button>
-        )}
+      <div className="dashboard-card group-creation-card">
+        <form onSubmit={handleSubmit}>
+          <div className="form-group">
+            <label htmlFor="group-name">Group Name</label>
+            <input
+              id="group-name"
+              name="group_name"
+              value={form.group_name}
+              onChange={handleChange}
+              maxLength={100}
+              placeholder="e.g. Study Group"
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label htmlFor="group-type">Group Type</label>
+            <select
+              id="group-type"
+              name="group_type"
+              value={form.group_type}
+              onChange={handleChange}
+            >
+              <option value={0}>Private</option>
+              <option value={1}>Public</option>
+            </select>
+            <p className="group-type-description">
+              {form.group_type === 1
+                ? 'Anyone can discover and join this space.'
+                : 'Members join this space through invitations.'}
+            </p>
+          </div>
+          {message && (
+            <div className={`message ${message.type}`}>
+              {message.text}
+            </div>
+          )}
+          <div className="group-creation-actions">
+            <button className="primary-btn" type="submit">
+              Create Group Space
+            </button>
+            {onCancel && (
+              <button
+                type="button"
+                className="secondary-btn"
+                onClick={onCancel}
+              >
+                Cancel
+              </button>
+            )}
+          </div>
+        </form>
       </div>
-      {message && <div className={`message ${message.type}`}>{message.text}</div>}
-    </form>
+    </section>
   )
 }

@@ -2,9 +2,8 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../api/client'
 import { recordTaskCompletion } from '../../utils/plantState'
-import PlantIcon from '../../components/PlantIcon'
 
-function HabitTask({ onOpenPlant, currentUser }) {
+function HabitTask({ currentUser }) {
   const [entries, setEntries] = useState([])
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
@@ -13,6 +12,7 @@ function HabitTask({ onOpenPlant, currentUser }) {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [celebrationToast, setCelebrationToast] = useState(null)
+  const [showForm, setShowForm] = useState(false)
 
   const sessionToken = localStorage.getItem('session_token')
   const username = currentUser || localStorage.getItem('username') || ''
@@ -111,135 +111,150 @@ function HabitTask({ onOpenPlant, currentUser }) {
       setSaving(false)
     }
   }
+  const habits = entries.filter((entry) => entry.type === 'habit')
+  const tasks = entries.filter((entry) => entry.type !== 'habit')
 
   return (
-    <section>
+    <section className="habit-task-page">
       {celebrationToast && (
         <div className="plant-celebration-toast" role="status">
           {celebrationToast}
         </div>
       )}
-
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-        <h2 style={{ margin: 0 }}>Create a Habit or Task</h2>
-        {onOpenPlant && (
-          <PlantIcon currentUser={username} onClick={onOpenPlant} />
-        )}
-      </div>
-
-      <form onSubmit={handleSubmit}>
+      <div className="dashboard-heading">
         <div>
-          <label htmlFor="entry-type">Type</label>
-          <select
-            id="entry-type"
-            value={type}
-            onChange={(event) => setType(event.target.value)}
-          >
-            <option value="task">Task</option>
-            <option value="habit">Habit</option>
-          </select>
+          <h2>Habits & Tasks</h2>
+          <p>Build consistency, one day at a time.</p>
         </div>
-
-        <div>
-          <label htmlFor="entry-title">Name</label>
-          <input
-            id="entry-title"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder="e.g. Study for exam"
-            maxLength={200}
-          />
-        </div>
-
-        <div>
-          <label htmlFor="entry-description">
-            Description (optional)
-          </label>
-          <textarea
-            id="entry-description"
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            placeholder="Add details..."
-            maxLength={2000}
-          />
-        </div>
-
-        {error && <p role="alert">{error}</p>}
-
-        <button type="submit" disabled={saving || !sessionToken}>
-          {saving
-            ? 'Saving...'
-            : `Create ${type === 'task' ? 'Task' : 'Habit'}`}
+        <button
+          type="button"
+          className="primary-btn"
+          onClick={() => setShowForm(!showForm)}
+          aria-expanded={showForm}
+        >
+          {showForm ? 'Close Form' : '+ Create New'}
         </button>
-      </form>
-
-      <h3>My Habits and Tasks</h3>
-
-      {loading ? (
-        <p>Loading...</p>
-      ) : entries.length === 0 ? (
-        <p>No habits or tasks created yet.</p>
-      ) : (
-        <ul className="habit-task-list">
-          {entries.map((entry) => (
-            <li
-              key={entry.id}
-              className={`habit-task-item ${entry.completed ? 'is-completed' : ''}`}
+      </div>
+      {error && (
+        <div className="message error" role="alert">
+          {error}
+        </div>
+      )}
+      {showForm && (
+        <div className="dashboard-card event-form-panel">
+          <h3>Create a Habit or Task</h3>
+          <form onSubmit={handleSubmit}>
+            <div className="form-group">
+              <label htmlFor="entry-type">Type</label>
+              <select
+                id="entry-type"
+                value={type}
+                onChange={(event) => setType(event.target.value)}
+              >
+                <option value="task">Task</option>
+                <option value="habit">Habit</option>
+              </select>
+            </div>
+            <div className="form-group">
+              <label htmlFor="entry-title">Name</label>
+              <input
+                id="entry-title"
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                placeholder="e.g. Study for exam"
+                maxLength={200}
+              />
+            </div>
+            <div className="form-group">
+              <label htmlFor="entry-description">
+                Description (optional)
+              </label>
+              <textarea
+                id="entry-description"
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                placeholder="Add details..."
+                maxLength={2000}
+                rows={3}
+              />
+            </div>
+            <button
+              type="submit"
+              className="primary-btn"
+              disabled={saving || !sessionToken}
             >
-              <div className="habit-task-row">
-                <input
-                  type="checkbox"
-                  className="habit-task-checkbox"
-                  checked={!!entry.completed}
-                  onChange={() => handleToggleCompletion(entry)}
-                  aria-label={`Mark ${entry.title} as ${entry.completed ? 'incomplete' : 'completed'}`}
-                />
-                <div className="habit-task-details">
-                  <div className="habit-task-header">
-                    <strong
-                      className="habit-task-title"
-                      style={{
-                        textDecoration: entry.completed ? 'line-through' : 'none',
-                        color: entry.completed ? '#6b7280' : 'inherit'
-                      }}
-                    >
-                      {entry.title}
-                    </strong>
-                    <span
-                      className="priority-tag"
-                      style={{
-                        background: entry.type === 'habit' ? '#ede9fe' : '#e0f2fe',
-                        color: entry.type === 'habit' ? '#6d28d9' : '#0369a1',
-                        padding: '0.15rem 0.45rem',
-                        borderRadius: '4px',
-                        fontSize: '0.75rem',
-                        textTransform: 'uppercase'
-                      }}
-                    >
-                      {entry.type}
-                    </span>
-                  </div>
-                  {entry.description && (
-                    <p
-                      className="habit-task-desc"
-                      style={{
-                        margin: '0.25rem 0 0',
-                        fontSize: '0.9rem',
-                        color: entry.completed ? '#9ca3af' : '#4b5563',
-                        textDecoration: entry.completed ? 'line-through' : 'none'
-                      }}
-                    >
-                      {entry.description}
-                    </p>
-                  )}
-                </div>
+              {saving
+                ? 'Saving...'
+                : `Create ${type === 'task' ? 'Task' : 'Habit'}`}
+            </button>
+          </form>
+        </div>
+      )}
+      {loading ? (
+        <p className="no-events">Loading your habits and tasks...</p>
+      ) : (
+        <div className="habit-task-sections">
+          {[
+            {
+              heading: 'My Habits',
+              items: habits,
+              emptyMessage: 'No habits created yet.'
+            },
+            {
+              heading: 'My Tasks',
+              items: tasks,
+              emptyMessage: 'No tasks created yet.'
+            }
+          ].map((section) => (
+            <div className="dashboard-card" key={section.heading}>
+              <div className="habit-section-heading">
+                <h3>{section.heading}</h3>
+                <span className="habit-section-count">
+                  {section.items.filter((entry) => entry.completed).length}
+                  {' of '}
+                  {section.items.length} completed
+                </span>
               </div>
-            </li>
+              {section.items.length === 0 ? (
+                <p className="no-events">{section.emptyMessage}</p>
+              ) : (
+                <ul className="habit-task-list">
+                  {section.items.map((entry) => (
+                    <li
+                      key={entry.id}
+                      className={`habit-task-item ${entry.completed ? 'is-completed' : ''}`}
+                    >
+                      <div className="habit-task-row">
+                        <input
+                          type="checkbox"
+                          className="habit-task-checkbox"
+                          checked={!!entry.completed}
+                          onChange={() => handleToggleCompletion(entry)}
+                          aria-label={`Mark ${entry.title} as ${entry.completed ? 'incomplete' : 'completed'}`}
+                        />
+                        <div className="habit-task-details">
+                          <strong className="habit-task-title">
+                            {entry.title}
+                          </strong>
+                          {entry.description && (
+                            <p className="habit-task-desc">
+                              {entry.description}
+                            </p>
+                          )}
+                          <span className="habit-task-status">
+                            {entry.completed ? 'Completed' : 'Not completed'}
+                          </span>
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           ))}
-        </ul>
+        </div>
       )}
     </section>
   )
 }
-
 export default HabitTask

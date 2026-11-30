@@ -4,7 +4,6 @@ import { api } from '../api/client'
 export default function GroupSpaceBrowse({
   onSelectSpace,
   onCreateClick,
-  onBack
 }) {
   const [spaces, setSpaces] = useState([])
   const [loading, setLoading] = useState(true)
@@ -14,6 +13,7 @@ export default function GroupSpaceBrowse({
   const [publicSpaces, setPublicSpaces] = useState([])
   const [loadingPublicSpaces, setLoadingPublicSpaces] = useState(true)
   const [joiningId, setJoiningId] = useState(null)
+  const [activeTab, setActiveTab] = useState('mySpaces')
 
   const token = localStorage.getItem('session_token')
 
@@ -107,122 +107,165 @@ export default function GroupSpaceBrowse({
     loadPublicSpaces()
   }, [])
 
-  return (
+    return (
     <div className="group-space-browse">
-      <div className="home-header" style={{ marginBottom: '1rem' }}>
-        {onBack && (
-          <button type="button" onClick={onBack} style={{ cursor: 'pointer', background: 'none', border: 'none', color: '#2563eb', fontSize: '0.95rem' }}>
-            ← Back to Home
-          </button>
-        )}
-        <h2 style={{ margin: 0 }}>Group Spaces</h2>
+      <div className="dashboard-heading">
+        <div>
+          <h2>Group Spaces</h2>
+          <p>Connect, collaborate, and grow together.</p>
+        </div>
         {onCreateClick && (
-          <button type="button" className="btn-submit" style={{ width: 'auto', marginTop: 0 }} onClick={onCreateClick}>
-            + Create Group
+          <button
+            type="button"
+            className="primary-btn"
+            onClick={onCreateClick}
+          >
+            + Create Space
           </button>
         )}
       </div>
-
-      {message && <div className={`message ${message.type}`} style={{ marginBottom: '1rem' }}>{message.text}</div>}
-
-      {invites.length > 0 && (
-        <>
-          <h3>Pending Invites</h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '1rem' }}>
-            {invites.map((invite) => (
-              <div key={invite.group_id} className="event">
-                <div>
-                  <strong>{invite.name}</strong>
-                  <span> : invited by {invite.invited_by}</span>
-                </div>
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  <button
-                    type="button"
-                    className="btn-submit"
-                    disabled={respondingId === invite.group_id}
-                    onClick={() => handleRespond(invite.group_id, true)}
-                  >
-                    Accept
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-submit"
-                    style={{ background: '#4b5563' }}
-                    disabled={respondingId === invite.group_id}
-                    onClick={() => handleRespond(invite.group_id, false)}
-                  >
-                    Decline
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </>
+      <div className="space-tabs">
+        <button
+          type="button"
+          className={`space-tab ${activeTab === 'mySpaces' ? 'active' : ''}`}
+          onClick={() => setActiveTab('mySpaces')}
+        >
+          My Spaces
+        </button>
+        <button
+          type="button"
+          className={`space-tab ${activeTab === 'discover' ? 'active' : ''}`}
+          onClick={() => setActiveTab('discover')}
+        >
+          Discover Public Spaces
+        </button>
+      </div>
+      {message && (
+        <div className={`message ${message.type}`}>
+          {message.text}
+        </div>
       )}
-
-      <h3>My Spaces</h3>
-      {loading ? (
-        <p className="no-events">Loading your spaces...</p>
-      ) : spaces.length === 0 ? (
-        <p className="no-events">You haven't created any group spaces yet. Click "Create Group" to get started!</p>
-      ) : (
-        <div className="group-spaces-list" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          {spaces.map((space) => {
-            return (
-              <div
-                key={space.id}
-                className="event"
-              >
-                <div>
-                  <div>
-                    <strong>{space.name}</strong>
-                    <span
-                    >
-                      : {space.group_type === 1 ? 'Public' : 'Private'}
-                    </span>
-                  </div>
-                </div>
-
+      {invites.length > 0 && (
+        <section className="dashboard-card pending-invites">
+          <h3>Pending Invitations</h3>
+          {invites.map((invite) => (
+            <div key={invite.group_id} className="invite-row">
+              <div>
+                <strong>{invite.name}</strong>
+                <p>Invited by {invite.invited_by}</p>
+              </div>
+              <div className="invite-actions">
                 <button
                   type="button"
-                  className="btn-submit"
-                  onClick={() => onSelectSpace && onSelectSpace(space)}
+                  className="primary-btn"
+                  disabled={respondingId === invite.group_id}
+                  onClick={() => handleRespond(invite.group_id, true)}
                 >
-                  Enter Space
+                  Accept
+                </button>
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  disabled={respondingId === invite.group_id}
+                  onClick={() => handleRespond(invite.group_id, false)}
+                >
+                  Decline
                 </button>
               </div>
-            )
-          })}
-        </div>
-      )}
-
-      <h3 style={{ marginTop: '1.5rem' }}>Browse Public Spaces</h3>
-      {loadingPublicSpaces ? (
-        <p className="no-events">Loading public spaces...</p>
-      ) : publicSpaces.length === 0 ? (
-        <p className="no-events">No public spaces available to join.</p>
-      ) : (
-        <div className="group-spaces-list" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          {publicSpaces.map((space) => (
-            <div key={space.id} className="event">
-              <div>
-                <strong>{space.name}</strong>
-                <span> : Public</span>
-              </div>
-
-              <button
-                type="button"
-                className="btn-submit"
-                disabled={joiningId !== null}
-                onClick={() => handleJoin(space.id)}
-              >
-                {joiningId === space.id ? 'Joining...' : 'Join Space'}
-              </button>
             </div>
           ))}
-        </div>
+        </section>
       )}
-
+      {activeTab === 'mySpaces' && (
+        <section className="spaces-section">
+          <h3>My Spaces</h3>
+          <p className="section-description">
+            Your communities and shared goals.
+          </p>
+          {loading ? (
+            <p className="no-events">Loading your spaces...</p>
+          ) : (
+            <div className="spaces-grid">
+              {spaces.map((space) => (
+                <div key={space.id} className="space-card">
+                  <div className="space-card-top">
+                    <div className="space-icon">
+                      <span aria-hidden="true">👥</span>
+                    </div>
+                    <span className="space-visibility">
+                      {space.group_type === 1 ? 'Public' : 'Private'}
+                    </span>
+                  </div>
+                  <h3>{space.name}</h3>
+                  <p className="space-description">
+                    {space.description || 'No description provided.'}
+                  </p>
+                  <button
+                    type="button"
+                    className="primary-btn"
+                    onClick={() => onSelectSpace && onSelectSpace(space)}
+                  >
+                    Open Space
+                  </button>
+                </div>
+              ))}
+              {onCreateClick && (
+                <button
+                  type="button"
+                  className="create-space-card"
+                  onClick={onCreateClick}
+                >
+                  <span className="create-space-plus">+</span>
+                  <strong>Create a Space</strong>
+                  <span>Start growing together.</span>
+                </button>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+      {activeTab === 'discover' && (
+        <section className="spaces-section">
+          <h3>Find your community</h3>
+          <p className="section-description">
+            Explore public spaces and work toward shared goals.
+          </p>
+          {loadingPublicSpaces ? (
+            <p className="no-events">Loading public spaces...</p>
+          ) : publicSpaces.length === 0 ? (
+            <div className="dashboard-card">
+              <p className="no-events">
+                No public spaces available to join.
+              </p>
+            </div>
+          ) : (
+            <div className="discover-spaces-list">
+              {publicSpaces.map((space) => (
+                <div key={space.id} className="discover-space-card">
+                  <div className="space-icon">
+                    <span aria-hidden="true">👥</span>
+                  </div>
+                  <div className="discover-space-info">
+                    <h3>{space.name}</h3>
+                    <span className="space-visibility">Public</span>
+                    <p className="space-description">
+                      {space.description || 'No description provided.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="primary-btn"
+                    disabled={joiningId !== null}
+                    onClick={() => handleJoin(space.id)}
+                  >
+                    {joiningId === space.id ? 'Joining...' : 'Join Space'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
     </div>
   )
 }
