@@ -4,10 +4,7 @@ import './App.css'
 import Login from './components/Login'
 import SignUp from './components/SignUp'
 import HabitTask from './features/habitTask/HabitTask'
-import EventForm from './components/EventForm'
-import EventList from './components/EventList'
 import { api } from './api/client'
-import { getConflictKeys } from './utils/eventConflicts'
 import Home from './components/Home'
 import GroupSpaceBrowse from './components/GroupSpaceBrowse'
 import GroupSpaceCreationForm from './components/GroupSpaceCreationForm'
@@ -21,6 +18,8 @@ function App() {
   const [events, setEvents] = useState([])
   const [selectedGroupSpace, setSelectedGroupSpace] = useState(null)
   const [showPlantModal, setShowPlantModal] = useState(false)
+  const isAuthenticatedView = view !== 'login' && view !== 'signup'
+  const isGroupView = ['groupSpaces', 'createGroupSpace', 'groupSpaceView'].includes(view)
 
   const loadEvents = () => {
     api.getSchedule(localStorage.getItem('session_token'))
@@ -63,45 +62,58 @@ function App() {
   }, [view])
 
   return (
-    <div className="card">
-
-      {view === 'home' && (
-        <div>
-          <div className="home-header">
-            <h2>Welcome, {currentUser}!</h2>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+    <div className={isAuthenticatedView ? 'app-shell' : 'card'}>
+      {isAuthenticatedView && (
+        <header className="app-header">
+          <div className="header-top">
+            <h1 className="app-wordmark">Flourish</h1>
+            <div className="header-actions">
               <PlantIcon
                 currentUser={currentUser}
                 onClick={() => setShowPlantModal(true)}
               />
               <button
-                className="btn-submit"
+                type="button"
+                className="logout-btn"
                 onClick={handleLogout}
               >
                 Log Out
               </button>
             </div>
           </div>
-          <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem', marginBottom: '1rem' }}>
+          <nav className="app-navigation">
             <button
               type="button"
-              className="btn-submit"
-              onClick={() => setView('groupSpaces')}
+              className={`nav-tab ${view === 'home' ? 'active' : ''}`}
+              onClick={() => setView('home')}
             >
-              Group Spaces
+              Dashboard
             </button>
             <button
               type="button"
-              className="btn-submit"
+              className={`nav-tab ${view === 'habitTasks' ? 'active' : ''}`}
               onClick={() => setView('habitTasks')}
             >
               Habits & Tasks
             </button>
-          </div>
-          <EventForm onEventCreated={loadEvents} schedule={events} />
-          <h2>Your Events</h2>
-          <EventList events={events} conflictKeys={getConflictKeys(events)} />
-          <Home username={currentUser} events={events} onEventUpdated={loadEvents} />
+            <button
+              type="button"
+              className={`nav-tab ${isGroupView ? 'active' : ''}`}
+              onClick={() => setView('groupSpaces')}
+            >
+              Group Spaces
+            </button>
+          </nav>
+        </header>
+      )}
+
+      {view === 'home' && (
+        <div className="page-content">
+          <Home
+            username={currentUser}
+            events={events}
+            onEventUpdated={loadEvents}
+          />
         </div>
       )}
 
@@ -135,18 +147,8 @@ function App() {
       )}
 
       {view === 'habitTasks' && (
-        <div>
-          <button
-            type="button"
-            onClick={() => setView('home')}
-          >
-            ← Back to Home
-          </button>
-
-          <HabitTask
-            currentUser={currentUser}
-            onOpenPlant={() => setShowPlantModal(true)}
-          />
+        <div className="page-content">
+          <HabitTask currentUser={currentUser} />
         </div>
       )}
 
@@ -161,7 +163,7 @@ function App() {
             Don't have an account?{' '}
             <button
               type="button"
-              style={{ background: 'none', border: 'none', color: '#2563eb', cursor: 'pointer' }}
+              style={{ background: 'none', border: 'none', color: 'var(--color-primary)', cursor: 'pointer' }}
               onClick={() => setView('signup')}
             >
               Sign Up
@@ -181,7 +183,7 @@ function App() {
               style={{
                 background: 'none',
                 border: 'none',
-                color: '#2563eb',
+                color: 'var(--color-primary)',
                 cursor: 'pointer'
               }}
               onClick={() => setView('login')}

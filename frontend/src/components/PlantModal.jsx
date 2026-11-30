@@ -311,8 +311,7 @@ export default function PlantModal({ isOpen, onClose, currentUser }) {
 
           <button
             type="button"
-            className="btn-submit"
-            style={{ width: 'auto', background: '#4b5563', margin: 0 }}
+            className="secondary-btn"
             onClick={onClose}
           >
             Keep Growing

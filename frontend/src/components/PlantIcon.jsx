@@ -45,8 +45,7 @@ export default function PlantIcon({ currentUser, onClick }) {
       <div className="plant-icon-info">
         <div className="plant-icon-top">
           <span className="plant-icon-level">Lvl {currentStage.level}</span>
-          <span className="plant-icon-name">{currentStage.name}</span>
-        </div>
+          <span className="plant-icon-name">My Plant</span>        </div>
         <div className="plant-icon-bar-bg">
           <div
             className="plant-icon-bar-fill"

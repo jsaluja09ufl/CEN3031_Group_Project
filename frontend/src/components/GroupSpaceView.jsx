@@ -35,6 +35,7 @@ export default function GroupSpaceView({
   const [events, setEvents] = useState(initialEvents)
   const [loadingEvents, setLoadingEvents] = useState(false)
   const [selectedDate, setSelectedDate] = useState(new Date())
+  const [activeTab, setActiveTab] = useState('goals')
 
   // Event creation form state (Admin only)
   const [showEventForm, setShowEventForm] = useState(false)
@@ -140,8 +141,7 @@ export default function GroupSpaceView({
   const currentSpaceType = space
     ? (space.group_type === 1 ? 'Public' : 'Private')
     : (localStorage.getItem('current_space_type') || 'Private')
-
-  if (!currentSpaceName) {
+      if (!currentSpaceName) {
     return (
       <div className="group-space-view">
         {onBack && (
@@ -164,23 +164,45 @@ export default function GroupSpaceView({
 
   return (
     <div className="group-space-view">
-      {onBack && (
-        <button type="button" onClick={onBack}>
-          Back to Group Spaces
-        </button>
-      )}
-
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-        <h2 style={{ margin: 0 }}>{currentSpaceName}</h2>
-        <span>{currentSpaceType}</span>
+        {onBack && (
+          <button
+            type="button"
+            className="back-link"
+            onClick={onBack}
+          >
+            ← Back to Group Spaces
+          </button>
+        )}
+        <div className="group-hero">
+          <div className="group-hero-content">
+            <div className="group-hero-label">Your community</div>
+            <h2>{currentSpaceName}</h2>
+            {space?.description && (
+              <p>{space.description}</p>
+            )}
+            <div className="group-hero-badges">
+              <span>{currentSpaceType} Space</span>
+              <span>{isAdmin ? 'Admin' : 'Member'}</span>
+            </div>
+          </div>
+        </div>
+        <div className="space-tabs group-view-tabs">
+          {['goals', 'tasks', 'events', 'members'].map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              className={`space-tab ${activeTab === tab ? 'active' : ''}`}
+              onClick={() => setActiveTab(tab)}
+            >
+              {tab.charAt(0).toUpperCase() + tab.slice(1)}
+            </button>
+          ))}
       </div>
-
-      <div style={{ marginBottom: '1rem' }}>
-        Role: <strong>{isAdmin ? 'Admin' : 'Member'}</strong>
-      </div>
-
       {/* CALENDAR & EVENTS SECTION */}
-      <div className="group-space-section">
+      <div
+        className="group-space-section group-tab-panel"
+        hidden={activeTab !== 'events'}
+      >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
           <h3 style={{ margin: 0 }}>Calendar & Events</h3>
           {isAdmin && (
@@ -357,28 +379,43 @@ export default function GroupSpaceView({
         )}
       </div>
 
-      {/* GROUP TASKS SECTION */}
-      <GroupTasks
-        groupId={effectiveGroupId}
-        isAdmin={isAdmin}
-        currentUser={effectiveUser}
-      />
+            {/* GROUP TASKS SECTION */}
+      <div
+        className="group-tab-panel"
+        hidden={activeTab !== 'tasks'}
+      >
+        <GroupTasks
+          groupId={effectiveGroupId}
+          isAdmin={isAdmin}
+          currentUser={effectiveUser}
+        />
+      </div>
 
       {/* GROUP GOALS SECTION */}
-      <GroupGoals
-        groupId={effectiveGroupId}
-        isAdmin={isAdmin}
-        currentUser={effectiveUser}
-      />
+      <div
+        className="group-tab-panel"
+        hidden={activeTab !== 'goals'}
+      >
+        <GroupGoals
+          groupId={effectiveGroupId}
+          isAdmin={isAdmin}
+          currentUser={effectiveUser}
+        />
+      </div>
 
       {/* MEMBERSHIP SECTION */}
-      <GroupViewMembership
-        groupId={effectiveGroupId}
-        groupType={space ? space.group_type : (currentSpaceType === 'Public' ? 1 : 0)}
-        isAdmin={isAdmin}
-        currentUser={currentUser}
-        onRoleDetermined={(adminStatus) => setIsAdmin(adminStatus)}
-      />
+      <div
+        className="group-tab-panel"
+        hidden={activeTab !== 'members'}
+      >
+        <GroupViewMembership
+          groupId={effectiveGroupId}
+          groupType={space ? space.group_type : (currentSpaceType === 'Public' ? 1 : 0)}
+          isAdmin={isAdmin}
+          currentUser={currentUser}
+          onRoleDetermined={(adminStatus) => setIsAdmin(adminStatus)}
+        />
+      </div>
     </div>
   )
 }

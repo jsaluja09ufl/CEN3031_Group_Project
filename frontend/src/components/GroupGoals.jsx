@@ -112,21 +112,58 @@ export default function GroupGoals({ groupId, isAdmin, currentUser }) {
     return new Date(dateStr).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
   }
 
-  return (
-    <div className="group-space-section" style={{ marginTop: '1.5rem' }}>
-      <div>
-        <h3>Group Goals</h3>
+  const assignedGoals = goals.filter(isAssignedToMe)
+  const completedGoals = assignedGoals.filter((goal) => goal.completed).length
+
+  const goalProgress = assignedGoals.length > 0 ? Math.round((completedGoals / assignedGoals.length) * 100) : 0
+
+    return (
+    <div className="group-space-section">
+      <div className="group-section-heading">
+        <div>
+          <h3>Group Goals</h3>
+          <p className="section-description">
+            Work toward shared milestones together.
+          </p>
+        </div>
+
         {isAdmin && !showForm && (
           <button
             type="button"
-            className="btn-submit"
+            className="primary-btn"
             onClick={() => setShowForm(true)}
           >
-            Create Goal
+            + Add Goal
           </button>
         )}
       </div>
 
+      {assignedGoals.length > 0 && !loading && (
+        <div className="group-goal-progress">
+          <div className="group-progress-heading">
+            <strong>Your Goal Progress</strong>
+            <span>{goalProgress}%</span>
+          </div>
+
+          <div
+            className="group-progress-track"
+            role="progressbar"
+            aria-label="Your goal progress"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={goalProgress}
+          >
+            <div
+              className="group-progress-fill"
+              style={{ width: `${goalProgress}%` }}
+            />
+          </div>
+
+          <p>
+            {completedGoals} of {assignedGoals.length} assigned goals completed
+          </p>
+        </div>
+      )}
       {message && (
         <div className={`message ${message.type}`}>
           {message.text}

@@ -1,0 +1,39 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap');
+
+:root {
+  --color-primary: #46543A;
+  --color-secondary: #89936D;
+  --color-accent: #E5E8D8;
+  --color-background: #F6F8F3;
+  --color-text: #34433A;
+  --color-border: #D5DFD1;
+  --color-white: #FFFFFF;
+
+  --color-reminder-bg: #FFF5E5;
+  --color-reminder-border: #EAD4A9;
+  --color-reminder-heading: #895A23;
+  --color-reminder-text: #654B30;
+
+  --font-heading: 'Playfair Display', Georgia, serif;
+  --font-body: 'DM Sans', Arial, sans-serif;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  background: var(--color-background);
+  color: var(--color-text);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-heading);
+  color: var(--color-primary);
+}
+
+button, input, select, textarea {
+  font-family: var(--font-body);
+}
+
+a {
+  color: var(--color-primary);
+}
