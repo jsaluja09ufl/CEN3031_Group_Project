@@ -14,23 +14,27 @@ export const api = {
   },
 
   login: async (username, password) => {
-    const res = await apiClient.get(
-      `/login/${encodeURIComponent(username)}/${encodeURIComponent(password)}`
-    );
+    const res = await apiClient.post('/login', { username, password });
     return res.data;
   },
 
   createUser: async ({ username, password, firstName, lastName, email }) => {
-    const res = await apiClient.get(
-      `/create_user/${encodeURIComponent(username)}/${encodeURIComponent(password)}/${encodeURIComponent(firstName)}/${encodeURIComponent(lastName)}/${encodeURIComponent(email)}`
-    );
+    const res = await apiClient.post('/create_user', {
+      username,
+      password,
+      first_name: firstName,
+      last_name: lastName,
+      email
+    });
     return res.data;
   },
 
   validatUser: async (session_token) => {
-    const res = await apiClient.get(
-      `/validate_user/${encodeURIComponent(session_token)}`
-    );
+    const res = await apiClient.get('/validate_user', {
+      headers: {
+        'session-token': session_token
+      }
+    });
     return res.data;
   },
 

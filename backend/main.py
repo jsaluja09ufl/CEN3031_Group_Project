@@ -16,7 +16,9 @@ from models import (
     GroupTaskCreate,
     GroupEventCreate,
     TaskReminderCreate,
-    EventCompletionUpdate
+    EventCompletionUpdate,
+    UserCreate,
+    UserLogin
 )
 from fastapi.middleware.cors import CORSMiddleware
 from habit_tasks import router as habit_tasks_router
@@ -42,33 +44,39 @@ supabase_client = SupabaseConnect()
 def home():
     return {"message": "Hello World"}
 
-@app.get("/create_user/{username}/{password}/{first_name}/{last_name}/{email}")
-def create_user(username, password, first_name, last_name, email):
-    if not password or not username:
-        return {"success": False, "error": "Missing fields"}
-    
-    password_hash = password_handler.hash_for_table(password)
-    error = supabase_client.create_user(username, password_hash, first_name, last_name, email)
+@app.post("/create_user")
+@app.post("/register")
+def create_user(user: UserCreate):
+    first_name = user.get_first_name()
+    last_name = user.get_last_name()
+    password_hash = password_handler.hash_for_table(user.password)
+    error = supabase_client.create_user(user.username, password_hash, first_name, last_name, user.email)
     if error:
         return {"success": False, "error": str(error)}
     return {"success": True}
 
-@app.get("/login/{username}/{password}")
-def login(username, password):
-    user_password_hash = supabase_client.login(username, password)
+@app.post("/login")
+def login(user: UserLogin):
+    user_password_hash = supabase_client.login(user.username, user.password)
     if user_password_hash[0]:
-        if password_handler.verify_password(password, user_password_hash[1]):
-            session_token = redis.create_session(username)
-            return {"success": True, "session_token": session_token, "username": username}
+        if password_handler.verify_password(user.password, user_password_hash[1]):
+            session_token = redis.create_session(user.username)
+            return {"success": True, "session_token": session_token, "username": user.username}
         else:
             return {"success": False, "error": "Invalid password"}
     return {"success": False, "error": "Invalid username"}
 
-@app.get("/validate_user/{session_token}")
-def validate_user(session_token):
-    session = redis.validate_session(session_token)
+@app.get("/validate_user")
+def validate_user(
+    session_token: Optional[str] = None,
+    session_token_header: Optional[str] = Header(None, alias="session-token")
+):
+    token = session_token_header or session_token
+    if not token:
+        return {"success": False, "error": "Invalid session"}
+    session = redis.validate_session(token)
     if session:
-        return {"success": True, "session": session, "session_token": session_token}
+        return {"success": True, "session": session, "session_token": token}
     return {"success": False, "error": "Invalid session"}
 
 # session token is sent as a "session-token" header: https://fastapi.tiangolo.com/tutorial/header-params/

@@ -102,3 +102,28 @@ class TaskReminderCreate(BaseModel):
     message: Optional[str] = Field(default="Please remember to complete this task!", max_length=500)
 
 
+class UserCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    username: str = Field(min_length=1, max_length=100)
+    password: str = Field(min_length=1)
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    email: Optional[str] = None
+    firstName: Optional[str] = None
+    lastName: Optional[str] = None
+
+    def get_first_name(self) -> Optional[str]:
+        return self.first_name or self.firstName
+
+    def get_last_name(self) -> Optional[str]:
+        return self.last_name or self.lastName
+
+
+class UserLogin(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    username: str = Field(min_length=1)
+    password: str = Field(min_length=1)
+
+
