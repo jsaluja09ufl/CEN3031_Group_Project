@@ -22,6 +22,12 @@ with open(f"{os.path.dirname(os.path.abspath(__file__))}/schema.sql", "r") as fi
         if command.strip():
             execution_commands.append(command.strip())
 
+with open(f"{os.path.dirname(os.path.abspath(__file__))}/prototype_schema_changes.sql", "r") as file:
+    commands = file.read().split(";")
+    for command in commands:
+        if command.strip():
+            execution_commands.append(command.strip())
+
 # Execute commands
 with connection.cursor() as cursor:
     for command in execution_commands:
